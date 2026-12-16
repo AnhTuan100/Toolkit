@@ -57,7 +57,7 @@ function Stat($values){
 }
 $admin=$false
 try{$id=[Security.Principal.WindowsIdentity]::GetCurrent();$admin=([Security.Principal.WindowsPrincipal]::new($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)}catch{}
-$rpt=[ordered]@{PhienBan='2.0.0';ThoiDiem=(Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK');MucDich=$Purpose;CheDoDo=$Mode;Administrator=$admin;GhiChu='Chỉ đọc, không tự tải lên hoặc thay đổi Windows. Ngưỡng tham khảo, không phải kết luận lỗi.'}
+$rpt=[ordered]@{PhienBan='2.0.1';ThoiDiem=(Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK');MucDich=$Purpose;CheDoDo=$Mode;Administrator=$admin;GhiChu='Chỉ đọc, không tự tải lên hoặc thay đổi Windows. Ngưỡng tham khảo, không phải kết luận lỗi.'}
 Write-Host 'PC DIAGNOSTIC V2 | Chẩn đoán Windows' -ForegroundColor Green
 if(!$admin){Write-Host 'Không có Administrator; một số chỉ số có thể thiếu.' -ForegroundColor Yellow}
 Step '1/8 - Phần cứng và Windows'
@@ -69,9 +69,19 @@ $gpu=@(Read-Data 'GPU' {Cim Win32_VideoController | ForEach-Object {[pscustomobj
 $board=@(Read-Data 'Mainboard' {Cim Win32_BaseBoard | ForEach-Object {[pscustomobject]@{Manufacturer=(Safe $_.Manufacturer);Product=(Safe $_.Product)}}})
 $bios=@(Read-Data 'BIOS' {Cim Win32_BIOS | ForEach-Object {[pscustomobject]@{Manufacturer=(Safe $_.Manufacturer);SMBIOSBIOSVersion=(Safe $_.SMBIOSBIOSVersion);ReleaseDate=$_.ReleaseDate}}})
 $power=@(Read-Data 'Power plan' {$x=& "$env:SystemRoot\System32\powercfg.exe" /getactivescheme 2>$null;if($LASTEXITCODE -ne 0){throw 'powercfg'};$x | ForEach-Object {Safe $_}})
+$windowsInfo=$null
+$machineInfo=$null
+if($os){
+ $uptime=$null
+ if($os.LastBootUpTime){$uptime=Num (((Get-Date)-$os.LastBootUpTime).TotalHours)}
+ $windowsInfo=[ordered]@{Edition=$os.Caption;Version=$os.Version;Build=$os.BuildNumber;Architecture=$os.OSArchitecture;UptimeHours=$uptime}
+}
+if($cs){
+ $machineInfo=[ordered]@{Hang=(Safe $cs.Manufacturer);Model=(Safe $cs.Model);RAMGiB=(GiB $cs.TotalPhysicalMemory);LogicalCPU=$cs.NumberOfLogicalProcessors;PCSystemType=$cs.PCSystemType}
+}
 $rpt['CauHinh']=[ordered]@{
- Windows=if($os){[ordered]@{Edition=$os.Caption;Version=$os.Version;Build=$os.BuildNumber;Architecture=$os.OSArchitecture;UptimeHours=if($os.LastBootUpTime){Num (((Get-Date)-$os.LastBootUpTime).TotalHours)}}}
- May=if($cs){[ordered]@{Hang=(Safe $cs.Manufacturer);Model=(Safe $cs.Model);RAMGiB=(GiB $cs.TotalPhysicalMemory);LogicalCPU=$cs.NumberOfLogicalProcessors;PCSystemType=$cs.PCSystemType}}
+ Windows=$windowsInfo
+ May=$machineInfo
  CPU=$cpu;RAM=$ram;GPU=$gpu;Mainboard=$board;BIOS=$bios;PowerPlan=$power
  GhiChu='Không xác nhận dual channel. Không dùng AdapterRAM 32-bit để kết luận VRAM.'
 }
